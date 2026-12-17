@@ -1,89 +1,164 @@
 package com.devconnect.DevConnect.service.Impl;
 
-import com.devconnect.DevConnect.model.Project;
+import com.devconnect.DevConnect.dto.project.*;
+import com.devconnect.DevConnect.model.*;
+import com.devconnect.DevConnect.repository.*;
 import com.devconnect.DevConnect.service.ProjectService;
-
-import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.List;
 
 @Service
+@Transactional
 public class ProjectServiceImpl implements ProjectService {
 
-    private final Map<Long, Project> projectStore =
-            new ConcurrentHashMap<>();
+    private final ProjectRepository projectRepository;
+    private final DeveloperRepository developerRepository;
+    private final SkillRepository skillRepository;
 
-    private final AtomicLong counter = new AtomicLong(1);
-
-    @Override
-    public Project createProject(Project project) {
-        project.setProjectId(counter.getAndIncrement());
-        projectStore.put(project.getProjectId(), project);
-        return project;
+    public ProjectServiceImpl(ProjectRepository projectRepository,
+                               DeveloperRepository developerRepository,
+                               SkillRepository skillRepository) {
+        this.projectRepository = projectRepository;
+        this.developerRepository = developerRepository;
+        this.skillRepository = skillRepository;
     }
 
     @Override
-    public List<Project> getAllProjects() {
-        return new ArrayList<>(projectStore.values());
+    public List<ProjectResponseDTO> getAllProjects() {
+        return projectRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     @Override
-    public Project getProjectById(Long id) {
-        Project project = projectStore.get(id);
+    public ProjectResponseDTO getProjectById(Long id) {
+        return toResponse(findProject(id));
+    }
 
-        if (project == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Project not found");
+    private Project findProject(Long id) {
+        return projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    @Override
+    public List<ProjectResponseDTO> getProjectsBySkill(String skill) {
+        return projectRepository.getProjectBySkill(skill).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    public List<ProjectResponseDTO> getProjectsByDeveloperId(Long id) {
+        if (!developerRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return projectRepository.findByDeveloperId(id).stream().map(this::toResponse).toList();
+    }
+
+    private Developer findDeveloper(Long id) {
+        return developerRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private void setMembers(Project project, List<Long> ids) {
+        if (ids == null) {
+            project.getMembers().clear();
+            return;
+        }
+        if (ids.contains(null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (ids.stream().distinct().count() != ids.size()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
 
-        return project;
-    }
-
-    @Override
-    public List<Project> getProjectBySkill(String skill) {
-
-        List<Project> result = new ArrayList<>();
-
-        for (Project project : projectStore.values()) {
-            if (project.getSkills() != null &&
-                project.getSkills().contains(skill)) {
-                result.add(project);
+        project.getMembers().removeIf(member -> !ids.contains(member.getDeveloper().getDeveloperId()));
+        for (Long id : ids) {
+            boolean enrolled = project.getMembers().stream()
+                    .anyMatch(member -> member.getDeveloper().getDeveloperId().equals(id));
+            if (!enrolled) {
+                Developer developer = findDeveloper(id);
+                project.getMembers().add(new ProjectMember(developer, project, ProjectMemberRole.CONTRIBUTOR));
             }
         }
-
-        return result;
     }
 
-    @Override
-    public List<Project> getAllProjectsForDeveloper(Long developerId) {
-
-        List<Project> result = new ArrayList<>();
-
-        for (Project project : projectStore.values()) {
-            if (developerId.equals(project.getOwnerId()) ||
-                (project.getMembers() != null &&
-                 project.getMembers().contains(developerId))) {
-                result.add(project);
-            }
+    private List<Skill> findSkills(List<Long> ids) {
+        if (ids == null) {
+            return List.of();
         }
-
-        return result;
+        List<Skill> skills = skillRepository.findAllById(ids);
+        if (skills.size() != ids.stream().distinct().count()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return skills;
     }
 
     @Override
-    public Project updateProject(Long id, Project project) {
+    public ProjectResponseDTO createProject(CreateProjectRequestDTO request) {
+        if (request.getProjectTitle() == null || request.getDescription() == null || request.getOwnerId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        Project project = new Project();
+        project.setProjectTitle(request.getProjectTitle());
+        project.setDescription(request.getDescription());
+        project.setOwner(findDeveloper(request.getOwnerId()));
+        project.setGithubUrl(request.getGithubUrl());
+        project.setTechStack(findSkills(request.getSkillIds()));
+        setMembers(project, request.getMemberIds());
+        return toResponse(projectRepository.saveAndFlush(project));
+    }
 
-        Project existing = getProjectById(id);
+    @Override
+    public ProjectResponseDTO replaceProject(Long id, ReplaceProjectRequestDTO request) {
+        Project project = findProject(id);
+        if (request.getProjectTitle() == null || request.getDescription() == null || request.getOwnerId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        project.setProjectTitle(request.getProjectTitle());
+        project.setDescription(request.getDescription());
+        project.setOwner(findDeveloper(request.getOwnerId()));
+        project.setGithubUrl(request.getGithubUrl());
+        project.setTechStack(findSkills(request.getSkillIds()));
+        setMembers(project, request.getMemberIds());
+        return toResponse(projectRepository.saveAndFlush(project));
+    }
 
-        project.setProjectId(id);
-        project.setCreatedAt(existing.getCreatedAt());
+    @Override
+    public ProjectResponseDTO updateProject(Long id, UpdateProjectRequestDTO request) {
+        Project project = findProject(id);
+        if (request.getProjectTitle() != null) {
+            project.setProjectTitle(request.getProjectTitle());
+        }
+        if (request.getDescription() != null) {
+            project.setDescription(request.getDescription());
+        }
+        if (request.getOwnerId() != null) {
+            project.setOwner(findDeveloper(request.getOwnerId()));
+        }
+        if (request.getGithubUrl() != null) {
+            project.setGithubUrl(request.getGithubUrl());
+        }
+        if (request.getSkillIds() != null) {
+            project.setTechStack(findSkills(request.getSkillIds()));
+        }
+        if (request.getMemberIds() != null) {
+            setMembers(project, request.getMemberIds());
+        }
+        return toResponse(projectRepository.saveAndFlush(project));
+    }
 
-        projectStore.put(id, project);
-
-        return project;
+    private ProjectResponseDTO toResponse(Project project) {
+        ProjectResponseDTO response = new ProjectResponseDTO();
+        response.setProjectId(project.getProjectId());
+        response.setProjectTitle(project.getProjectTitle());
+        response.setDescription(project.getDescription());
+        response.setGithubUrl(project.getGithubUrl());
+        response.setOwnerId(project.getOwner().getDeveloperId());
+        response.setCreatedAt(project.getCreatedAt());
+        response.setSkillIds(project.getTechStack().stream().map(Skill::getId).sorted().toList());
+        response.setMemberIds(project.getMembers().stream()
+                .map(member -> member.getDeveloper().getDeveloperId()).sorted().toList());
+        return response;
     }
 }

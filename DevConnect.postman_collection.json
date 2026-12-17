@@ -1,0 +1,551 @@
+{
+  "info": {
+    "name": "DevConnect Lab 01 Group A",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "skillId",
+      "value": "1"
+    },
+    {
+      "key": "run",
+      "value": ""
+    },
+    {
+      "key": "ownerId",
+      "value": ""
+    },
+    {
+      "key": "memberId",
+      "value": ""
+    },
+    {
+      "key": "projectId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create owner",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/developers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Ana\",\n  \"email\": \"ana{{run}}@example.org\",\n  \"phoneNumber\": \"+919{{run}}\",\n  \"bio\": \"Backend\",\n  \"yearsOfExperience\": 2,\n  \"skillIds\": [\n    {{skillId}}\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"run\", Date.now().toString().slice(-9));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"ownerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create contributor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/developers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Ali\",\n  \"email\": \"ali{{run}}@example.org\",\n  \"phoneNumber\": \"+918{{run}}\",\n  \"bio\": \"Backend\",\n  \"yearsOfExperience\": 2,\n  \"skillIds\": [\n    {{skillId}}\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"memberId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate developer",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/developers",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Ana\",\n  \"email\": \"ana{{run}}@example.org\",\n  \"phoneNumber\": \"+919{{run}}\",\n  \"bio\": \"Backend\",\n  \"yearsOfExperience\": 2,\n  \"skillIds\": [\n    {{skillId}}\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replace developer",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/developers/{{ownerId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Anya\",\n  \"email\": \"ana{{run}}@example.org\",\n  \"phoneNumber\": \"+919{{run}}\",\n  \"bio\": \"Backend\",\n  \"yearsOfExperience\": 2,\n  \"skillIds\": [\n    {{skillId}}\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Patch developer",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/developers/{{ownerId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": null,\n  \"bio\": \"Systems\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Name unchanged\", () => pm.expect(pm.response.json().name).to.eql(\"Anya\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create project",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/projects",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"projectTitle\": \"Lab\",\n  \"description\": \"API\",\n  \"ownerId\": {{ownerId}},\n  \"memberIds\": [\n    {{memberId}}\n  ],\n  \"skillIds\": [\n    {{skillId}}\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"projectId\", pm.response.json().projectId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeated member",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/projects",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"projectTitle\": \"Lab\",\n  \"description\": \"API\",\n  \"ownerId\": {{ownerId}},\n  \"memberIds\": [\n    {{memberId}},\n    {{memberId}}\n  ],\n  \"skillIds\": [\n    {{skillId}}\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replace project",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/projects/{{projectId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"projectTitle\": \"Study group\",\n  \"description\": \"API\",\n  \"ownerId\": {{ownerId}},\n  \"memberIds\": [\n    {{memberId}}\n  ],\n  \"skillIds\": [\n    {{skillId}}\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Patch project",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/projects/{{projectId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Updated\",\n  \"projectTitle\": null\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Title unchanged\", () => pm.expect(pm.response.json().projectTitle).to.eql(\"Study group\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List developers",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/developers",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get developer",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/developers/{{ownerId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search developers",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/developers/search?skill=Java",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Found a match\", () => pm.expect(pm.response.json()).not.to.be.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No matching developers",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/developers/search?skill=NoSuchLabSkill",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Empty list\", () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown developer",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/developers/999999999",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List projects",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get project",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects/{{projectId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search projects",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects/search?skill=Java",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Found a match\", () => pm.expect(pm.response.json()).not.to.be.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No matching projects",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects/search?skill=NoSuchLabSkill",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Empty list\", () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown project",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects/999999999",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects by ownerId",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects/developers/{{ownerId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects by memberId",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects/developers/{{memberId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown developer projects",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/projects/developers/999999999",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
